@@ -11,9 +11,17 @@
   const MOMENTS = { any: "Cualquier momento", morning: "Mañana", afternoon: "Tarde", night: "Noche" };
   const COLORS = { "": "Automático", "#E4572E": "Teja", "#F2A541": "Ámbar", "#3BA55D": "Verde", "#2A9D8F": "Turquesa", "#3D8BFD": "Azul", "#8B6FE8": "Violeta", "#E05297": "Rosa", "#7A7F87": "Gris" };
   const SECTIONS = ["habitsById", "checks", "amounts", "moods", "notes", "skips", "plans"];
-  const LEVELS = ["Aprendiz", "Constante", "Disciplinado", "Maestro", "Leyenda"];
   const XP_PER_CHECK = 25;
   const XP_PER_LEVEL = 500;
+  // Rangos del perfil: a partir de qué nivel empieza cada uno.
+  const TIERS = [[1, "Bronce"], [10, "Plata"], [20, "Oro"], [35, "Platino"], [55, "Diamante"]];
+  // Reglas de las competiciones. Si cambias «maxPlayers» o «minHabits», cámbialos también en firestore.rules.
+  const DUEL = {
+    minPlayers: 2, maxPlayers: 10, minHabits: 3, joinDays: 1,
+    // bonus: puntos por cada día perfecto seguido, desde el segundo
+    kinds: { week: { days: 7, label: "Una semana", bonus: 2, factor: 1 }, month: { days: 30, label: "Un mes", bonus: 1, factor: 3 } },
+    xp: { win: 150, draw: 120, second: 100, third: 75, played: 50 }, minPct: 50 // sin ganar, suma quien cumple al menos esto
+  };
   const MAX_NOTE = 500;
 
   // ---------- Fechas: { y, m (0-11), d } ----------
@@ -97,12 +105,23 @@
   function normalizePlan(raw) {
     let plan = raw;
     if (typeof raw === "string") { try { plan = JSON.parse(raw); } catch { return null; } }
-    if (!isObject(plan) || !/^p\d+$/.test(plan.id)) return null;
+    if (!isObject(plan) || !/^(p\d+|d[A-HJ-NP-Z2-9]{6})$/.test(plan.id)) return null;
     const name = String(plan.name || "").trim().slice(0, 60);
     if (plan.type === "challenge") {
       const start = fromISO(plan.start), end = fromISO(plan.end), habit = Number(plan.habit);
       if (!start || !end || ordinal(end) < ordinal(start) || !Number.isSafeInteger(habit)) return null;
       return { id: plan.id, type: "challenge", name, habit, target: clamp(plan.target, 1, 3660, 1), start: plan.start, end: plan.end };
+    }
+    // Competición: los hábitos quedan copiados tal como estaban al entrar.
+    if (plan.type === "duel") {
+      const habits = (Array.isArray(plan.habits) ? plan.habits : []).map(normalizeDuelHabit).filter(Boolean).slice(0, 100);
+      if (!DUEL.kinds[plan.kind] || !fromISO(plan.start) || !habits.length) return null;
+      const r = isObject(plan.result) && DUEL.xp[plan.result.outcome] ? plan.result : null;
+      const table = r && Array.isArray(r.table) ? r.table.filter(isObject).slice(0, DUEL.maxPlayers).map(p => ({ id: String(p.id || "").slice(0, 128), name: String(p.name || "").slice(0, 40), points: clamp(p.points, 0, 999, 0), place: clamp(p.place, 1, 99, 1) })) : [];
+      return {
+        id: plan.id, type: "duel", kind: plan.kind, start: plan.start, habits,
+        result: r && { outcome: r.outcome, place: clamp(r.place, 1, 99, 1), pct: clamp(r.pct, 0, 100, 0), points: clamp(r.points, 0, 999, 0), table }
+      };
     }
     if (plan.type === "routine") {
       const steps = (Array.isArray(plan.steps) ? plan.steps : []).filter(s => isObject(s) && Number.isSafeInteger(Number(s.habit)))
@@ -111,7 +130,13 @@
     }
     return null;
   }
-  const listPlans = (state, type) => Object.values(state.plans).map(normalizePlan).filter(p => p && p.type === type).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  function normalizeDuelHabit(raw) {
+    const id = isObject(raw) ? Number(raw.id) : NaN;
+    if (!Number.isSafeInteger(id) || !FREQUENCIES[raw.freq]) return null;
+    return { id, freq: raw.freq, days: (Array.isArray(raw.days) ? raw.days : []).map(Number).filter(n => n >= 0 && n < 7), times: clamp(raw.times, 0, 7, 0) };
+  }
+  const planOrder = p => (p.type === "duel" ? dayGap({ y: 2000, m: 0, d: 1 }, fromISO(p.start)) : Number(p.id.slice(1)));
+  const listPlans = (state, type) => Object.values(state.plans).map(normalizePlan).filter(p => p && p.type === type).sort((a, b) => planOrder(a) - planOrder(b));
 
   function normalizeState(raw) {
     const source = isObject(raw) ? raw : {};
@@ -228,7 +253,7 @@
       const plan = normalizePlan(value);
       if (!plan || maps.plans[plan.id]) continue;
       if (plan.type === "challenge") plan.habit = ids[plan.habit] || plan.habit;
-      else plan.steps.forEach(step => { step.habit = ids[step.habit] || step.habit; });
+      else if (plan.type === "routine") plan.steps.forEach(step => { step.habit = ids[step.habit] || step.habit; });
       patch.plans[plan.id] = JSON.stringify(plan);
     }
     return mergePatch(patch, {});
@@ -363,13 +388,17 @@
     return { total: marked.size, ...streaks(state, now, habit.id), weekdays, bestDay: max ? WEEKDAYS[weekdays.indexOf(max)] : null, weeks };
   }
 
+  function tierOf(level) {
+    const index = TIERS.filter(([from]) => level >= from).length - 1, next = TIERS[index + 1];
+    return { title: TIERS[index][1], tier: index, nextTier: next ? { title: next[1], level: next[0] } : null };
+  }
   function totals(state) {
     const ids = new Set(state.habits.map(h => h.id));
     let checks = 0;
     for (const key of Object.keys(state.checks)) if (ids.has(parseCheckKey(key).id)) checks++;
-    const xp = checks * XP_PER_CHECK;
+    const xp = checks * XP_PER_CHECK + listPlans(state, "duel").reduce((sum, d) => sum + duelXp(d), 0);
     const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-    return { checks, xp, level, title: LEVELS[Math.min(level, LEVELS.length) - 1], levelPct: ((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100 };
+    return { checks, xp, level, ...tierOf(level), toNext: XP_PER_LEVEL - (xp % XP_PER_LEVEL), levelPct: ((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100 };
   }
 
   function moodStats(state, y, m) {
@@ -577,7 +606,144 @@
     return { kind, start, end, length, elapsed, days: current.days, done: current.done, due: current.due, full: current.full, pct: current.pct, mood: current.mood, change: previous.due && current.due ? current.pct - previous.pct : null, habits };
   }
 
+  // ---------- Competiciones ----------
+  const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin I, O, 0 ni 1, que se confunden
+  function newDuelCode() {
+    const random = new Uint32Array(6);
+    root.crypto.getRandomValues(random);
+    return Array.from(random, n => CODE_LETTERS[n % CODE_LETTERS.length]).join("");
+  }
+  const cleanCode = text => String(text || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(-6);
+  const utc = (date, days) => Date.UTC(date.y, date.m, date.d + days);
+  // Se puede entrar hasta un día después de empezar. El resultado se cierra un día después de acabar,
+  // para que dé tiempo a apuntar lo de la última noche y a que suba lo hecho sin conexión.
+  function duelDates(kind, start) {
+    const length = DUEL.kinds[kind].days;
+    return { kind, start: toISO(start), end: toISO(addDays(start, length - 1)), length, joinUntil: utc(start, DUEL.joinDays + 1), closeAt: utc(start, length + 1) };
+  }
+  // Los datos de la nube los escriben otras personas: solo se usan si cuadran.
+  function validDuel(duel) {
+    if (!isObject(duel) || !DUEL.kinds[duel.kind] || !fromISO(duel.start) || !Array.isArray(duel.members) || !isObject(duel.players)) return false;
+    const dates = duelDates(duel.kind, fromISO(duel.start));
+    return Object.keys(dates).every(key => duel[key] === dates[key]) && duel.members.every(id => {
+      const p = duel.players[id];
+      return isObject(p) && typeof p.name === "string" && Number.isSafeInteger(p.level) && p.level > 0 && [p.base, p.need, p.done].every(Array.isArray);
+    });
+  }
+  const duelHabits = (state, now) => state.habits.filter(h => !isArchived(h, now)).map(normalizeDuelHabit);
+
+  // Lo que ve el rival: cuántos hábitos tocaban y cuántos se hicieron cada día, nunca cuáles.
+  //   base: lo que toca cada día según los hábitos copiados al entrar
+  //   need / done: lo que tocaba de verdad y lo hecho, hasta hoy
+  function duelTally(state, plan, now = today()) {
+    const start = fromISO(plan.start), length = DUEL.kinds[plan.kind].days;
+    const blank = { checks: {}, skips: {} }, base = [], need = [], done = [];
+    // Solo descuenta un día de descanso por cada siete: si no, bastaría con descansar siempre.
+    const rests = {};
+    for (let i = 0, left = Math.floor(length / 7); i < length && left; i++) {
+      const key = dayKey(addDays(start, i));
+      if (state.skips[key]) { rests[key] = true; left--; }
+    }
+    const view = { checks: state.checks, skips: rests };
+    for (let i = 0; i < length; i++) {
+      const date = addDays(start, i);
+      base.push(plan.habits.filter(h => isDue(h, date, blank)).length);
+      if (ordinal(date) > ordinal(now)) continue;
+      let due = 0, made = 0;
+      for (const habit of plan.habits) {
+        const checked = canMark(habit, date) && isChecked(state, habit, date) && !(habit.freq === "times" && extraMark(state, habit, date));
+        if (checked) made++;
+        if (checked || isDue(habit, date, view)) due++;
+      }
+      need.push(due); done.push(made);
+    }
+    return { base, need, done };
+  }
+  // Con «3 veces por semana», la cuarta marca de la semana no puntúa.
+  function extraMark(state, habit, date) {
+    let count = 0;
+    for (let i = weekdayOf(date.y, date.m, date.d); i >= 0; i--) if (isChecked(state, habit, addDays(date, -i))) count++;
+    return count > habit.times;
+  }
+  // Puntuación a día de hoy: porcentaje cumplido más puntos por encadenar días perfectos.
+  // Los días que un jugador no ha abierto la app cuentan como no hechos.
+  function duelScore(player, duel, now = today()) {
+    const todayIndex = dayGap(fromISO(duel.start), now), step = DUEL.kinds[duel.kind].bonus;
+    let done = 0, due = 0, full = 0, run = 0, bonus = 0;
+    const days = [];
+    for (let i = 0; i < Math.min(duel.length, todayIndex + 1); i++) {
+      const made = clamp(player.done[i], 0, 100, 0), asked = Math.max(made, clamp(i < player.need.length ? player.need[i] : player.base[i], 0, 100, 0));
+      done += made;
+      due += i === todayIndex ? made : asked; // hoy todavía se puede hacer
+      if (asked && made === asked) { full++; run++; if (run > 1) bonus += step; }
+      else if (asked && i !== todayIndex) run = 0; // un día sin nada que hacer ni suma ni corta
+      days.push(asked ? percent(made, asked) : null);
+    }
+    const pct = percent(done, due);
+    return { done, due, full, run, pct, bonus, points: pct + bonus, days };
+  }
+  // Más puntos; si empatan, más días perfectos.
+  const compareScores = (a, b) => b.points - a.points || b.full - a.full;
+  function duelView(duel, uid, now = today(), clock = Date.now()) {
+    const players = duel.members.map(id => ({ id, me: id === uid, ...duel.players[id], score: duelScore(duel.players[id], duel, now) })).sort((a, b) => compareScores(a.score, b.score) || b.me - a.me);
+    players.forEach(p => { p.place = 1 + players.filter(q => compareScores(q.score, p.score) < 0).length; });
+    const me = players.find(p => p.me), group = players.length >= DUEL.minPlayers;
+    const toStart = dayGap(now, fromISO(duel.start)), toEnd = dayGap(now, fromISO(duel.end)), canJoin = clock < duel.joinUntil;
+    const status = !group ? (canJoin ? "waiting" : "expired") : clock >= duel.closeAt ? "final" : toStart > 0 ? "soon" : toEnd >= 0 ? "live" : "closing";
+    return { duel, players, me, status, toStart, toEnd, canJoin: canJoin && players.length < duel.max };
+  }
+  function duelResult(view) {
+    const { me, players } = view, last = me.place === players[players.length - 1].place;
+    const outcome = me.place === 1 ? (players.filter(p => p.place === 1).length > 1 ? "draw" : "win") : last || me.place > 3 ? "played" : me.place === 2 ? "second" : "third";
+    return { outcome, place: me.place, pct: me.score.pct, points: me.score.points, table: players.map(p => ({ id: p.id, name: p.name, points: p.score.points, place: p.place })) };
+  }
+  function duelXp(plan) {
+    const r = plan.result;
+    return !r || (!["win", "draw"].includes(r.outcome) && r.pct < DUEL.minPct) ? 0 : DUEL.xp[r.outcome] * DUEL.kinds[plan.kind].factor;
+  }
+  function duelRecord(state, uid = "") {
+    const finished = listPlans(state, "duel").filter(d => d.result), rivals = new Map();
+    let run = 0, bestRun = 0, wins = 0, podiums = 0;
+    finished.forEach(({ result: r }) => {
+      if (r.outcome === "win") wins++;
+      if (["win", "draw", "second", "third"].includes(r.outcome)) podiums++;
+      run = r.outcome === "win" ? run + 1 : 0;
+      bestRun = Math.max(bestRun, run);
+      r.table.filter(p => p.id !== uid).forEach(p => {
+        const row = rivals.get(p.id) || { ahead: 0, behind: 0 };
+        row.name = p.name;
+        if (r.place < p.place) row.ahead++; else if (r.place > p.place) row.behind++;
+        rivals.set(p.id, row);
+      });
+    });
+    return { finished, wins, podiums, bestRun, rivals: [...rivals.values()].sort((a, b) => b.ahead + b.behind - a.ahead - a.behind) };
+  }
+
+  // ---------- Trofeos ----------
+  // El último dato es el metal: 0 bronce, 1 plata, 2 oro, 3 platino, 4 diamante.
+  function trophies(state, now = today()) {
+    const checks = totals(state).checks, streak = streaks(state, now).best, record = duelRecord(state);
+    let full = 0, run = 0, bestRun = 0, last = null;
+    [...markedDays(state).values()].sort((a, b) => ordinal(a) - ordinal(b)).forEach(date => {
+      if (dayStats(state, date).pct !== 100) { run = 0; last = null; return; }
+      full++;
+      run = last && dayGap(last, date) === 1 ? run + 1 : 1;
+      bestRun = Math.max(bestRun, run); last = date;
+    });
+    const kept = listPlans(state, "challenge").filter(p => challengeStatus(state, p, now).status === "done").length;
+    const months = record.finished.filter(d => d.kind === "month" && d.result.outcome === "win").length;
+    return [
+      ["paso", "Primer paso", "Marca tu primer hábito", checks, 1, 0], ["cien", "Centenario", "Llega a 100 marcas", checks, 100, 1], ["mil", "Millar", "Llega a 1000 marcas", checks, 1000, 3],
+      ["racha7", "Siete seguidos", "7 días de racha", streak, 7, 0], ["racha30", "Mes en racha", "30 días de racha", streak, 30, 2], ["racha100", "Cien días", "100 días de racha", streak, 100, 4],
+      ["dia", "Día perfecto", "Completa todo un día", full, 1, 0], ["semana", "Semana perfecta", "7 días perfectos seguidos", bestRun, 7, 2], ["dia50", "Cincuenta perfectos", "50 días perfectos", full, 50, 3],
+      ["reto", "Palabra cumplida", "Consigue un reto personal", kept, 1, 1],
+      ["duelo", "En la pista", "Termina una competición", record.finished.length, 1, 0], ["podio", "Podio", "Queda entre los tres primeros", record.podiums, 1, 1], ["gana", "Primera victoria", "Gana una competición", record.wins, 1, 2],
+      ["racha3", "Tres de tres", "Gana 3 competiciones seguidas", record.bestRun, 3, 3], ["mes", "Campeón del mes", "Gana una competición de un mes", months, 1, 4]
+    ].map(([id, name, text, value, goal, metal]) => ({ id, name, text, value: Math.min(value, goal), goal, metal, earned: value >= goal }));
+  }
+
   const api = {
+    DUEL, newDuelCode, cleanCode, duelDates, duelHabits, duelTally, duelScore, duelView, validDuel, duelResult, duelXp, tierOf, TIERS, METAL_NAMES: TIERS.map(t => t[1]), duelRecord, trophies,
     dayGap, normalizePlan, listPlans, challengeStatus, report,
     MONTHS, WEEKDAYS, WEEKDAYS_SHORT, CATEGORIES, FREQUENCIES, MOMENTS, COLORS, MAX_NOTE, XP_PER_CHECK,
     daysInMonth, weekdayOf, today, addDays, addMonths, toISO, fromISO, ordinal, monthKey, checkKey, dayKey, parseCheckKey, parseDayKey,

@@ -23,7 +23,7 @@
       { name: "Nuevo hábito", hint: "Crear", run: () => app.newHabit() },
       ...C.listPlans(state, "routine").map(r => ({ name: r.name, hint: "Empezar rutina", run: () => startRoutine(r) })),
       ...habits.map(h => ({ name: h.name, hint: "Ver ficha", run: () => app.detail(h.id) })),
-      ...[["Hoy", "today"], ["Seguimiento", "monthly"], ["Retos y rutinas", "plan"], ["Informe", "report"], ["Insights", "dashboard"], ["Coach", "coach"], ["Datos", "annual"]].map(([name, view]) => ({ name, hint: "Ir", run: () => app.go(view) }))
+      ...[["Hoy", "today"], ["Seguimiento", "monthly"], ["Retos y rutinas", "plan"], ["Informe", "report"], ["Competir", "arena"], ["Mi perfil", "profile"], ["Insights", "dashboard"], ["Coach", "coach"], ["Datos", "annual"]].map(([name, view]) => ({ name, hint: "Ir", run: () => app.go(view) }))
     ];
   }
   function draw() {
@@ -107,6 +107,8 @@
     return list.map(h => `<option value="${h.id}"${h.id === selected ? " selected" : ""}>${esc(h.name)}</option>`).join("");
   };
   const needHabit = `<p class="plan-empty">Primero crea un hábito y vuelve aquí.</p><button class="btn-secondary" type="button" data-first-habit>Crear un hábito</button>`;
+
+  window.HabitFlowUI = { addView, dialog, fail, short, daysText, esc }; // lo usa src/arena.js
 
   // ---------- Retos ----------
   const challengeDialog = dialog("challengeDialog", "Nuevo reto", `

@@ -938,8 +938,10 @@
       if (plan) state.plans[id] = JSON.stringify(Core.normalizePlan({ ...plan, id })); else delete state.plans[id];
       commit();
       render();
-      if (plan) toast(message); else undoable(message, before);
-    }
+      if (!plan) undoable(message, before); else if (message) toast(message);
+    },
+    user: () => user && { uid: user.uid, name: user.name || (user.email || "").split("@")[0], guest: Boolean(user.guest) },
+    toast
   };
 
   // ---------- Coach ----------
