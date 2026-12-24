@@ -1,8 +1,65 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Datos de cada persona: solo los lee y los escribe su dueño.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Competiciones. El identificador es el código que se comparte.
+    match /duels/{code} {
+      function me() { return request.auth.uid; }
+      function now() { return request.time.toMillis(); }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function playersChanged() { return request.resource.data.players.diff(resource.data.players).affectedKeys(); }
+      function validPlayer(p) {
+        return p.keys().hasOnly(['name', 'level', 'habits', 'base', 'need', 'done'])
+          && p.name is string && p.name.size() > 0 && p.name.size() <= 40
+          && p.level is int && p.level > 0 && p.level < 10000
+          && p.habits is int && p.habits >= 3 && p.habits <= 100
+          && p.base is list && p.base.size() <= 31
+          && p.need is list && p.need.size() <= 31
+          && p.done is list && p.done.size() <= 31;
+      }
+      function isMember() { return me() in resource.data.members; }
+      function onlyMyPart() { return changed().hasOnly(['players']) && playersChanged().hasOnly([me()]); }
+      function joins() {
+        return !isMember() && now() < resource.data.joinUntil
+          && resource.data.members.size() < resource.data.max
+          && request.resource.data.members == resource.data.members.concat([me()])
+          && changed().hasOnly(['members', 'players']) && playersChanged().hasOnly([me()])
+          && validPlayer(request.resource.data.players[me()]);
+      }
+      // Los hábitos con los que se entra no cambian, y tras el cierre tampoco la puntuación.
+      function scores() {
+        return isMember() && onlyMyPart() && now() < resource.data.closeAt
+          && validPlayer(request.resource.data.players[me()])
+          && request.resource.data.players[me()].base == resource.data.players[me()].base
+          && request.resource.data.players[me()].habits == resource.data.players[me()].habits;
+      }
+      function renames() {
+        return isMember() && onlyMyPart() && validPlayer(request.resource.data.players[me()])
+          && request.resource.data.players[me()].diff(resource.data.players[me()]).affectedKeys().hasOnly(['name']);
+      }
+      function rematches() {
+        return isMember() && changed().hasOnly(['rematch']) && !('rematch' in resource.data)
+          && now() >= resource.data.closeAt && request.resource.data.rematch.matches('^[A-HJ-NP-Z2-9]{6}$');
+      }
+
+      allow get: if request.auth != null;
+      allow list: if request.auth != null && me() in resource.data.members;
+      allow create: if request.auth != null && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['kind', 'start', 'end', 'length', 'joinUntil', 'closeAt', 'owner', 'max', 'members', 'players'])
+        && request.resource.data.owner == me() && request.resource.data.members == [me()] && request.resource.data.max == 10
+        && ((request.resource.data.kind == 'week' && request.resource.data.length == 7) || (request.resource.data.kind == 'month' && request.resource.data.length == 30))
+        && request.resource.data.start is string && request.resource.data.start.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.end is string && request.resource.data.end.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.joinUntil is int && request.resource.data.joinUntil > now()
+        && request.resource.data.closeAt == request.resource.data.joinUntil + (request.resource.data.length - 1) * 86400000
+        && request.resource.data.joinUntil < now() + 40 * 86400000
+        && request.resource.data.players.keys().hasOnly([me()]) && validPlayer(request.resource.data.players[me()]);
+      allow update: if request.auth != null && (joins() || scores() || renames() || rematches());
+      allow delete: if request.auth != null && resource.data.owner == me() && resource.data.members.size() == 1;
     }
   }
 }

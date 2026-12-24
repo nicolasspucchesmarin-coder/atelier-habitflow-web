@@ -1,6 +1,6 @@
 /* Service worker: la app funciona sin conexión y, con conexión, abre siempre la última versión.
    Si cambias archivos de vendor/ o icons/, sube el número de CACHE. */
-const CACHE = "habitflow-pro-v4";
+const CACHE = "habitflow-pro-v5";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,9 @@ const ASSETS = [
   "./src/styles.css",
   "./src/variant.css",
   "./src/variant.js",
+  "./src/duels.js",
+  "./src/arena.js",
+  "./src/arena.css",
   "./src/firebase-config.js",
   "./src/core.js",
   "./src/sync.js",

@@ -16,6 +16,7 @@ Si ya tenías publicada la versión anterior, la primera visita de cada disposit
 - `src/styles.css`: diseño, modo oscuro, móvil e impresión.
 - `sw.js`, `manifest.json`, `icons/`: instalación como aplicación y uso sin conexión.
 - `vendor/`: Chart.js, Firebase y las tipografías, incluidos para no depender de otras webs.
+- `src/duels.js` y `src/arena.js`: competiciones por código, perfil, niveles y trofeos. Los puntos y los límites se cambian en `DUEL` y `TIERS`, al principio de `src/core.js`.
 - `firestore.rules`: las reglas de seguridad, para copiarlas en Firebase.
 
 - `privacidad.html`: borrador de la política de privacidad. **Antes de publicar, rellena quién es el responsable y su correo**, y que lo revise alguien que sepa de protección de datos si vas a tener usuarios.
@@ -26,7 +27,7 @@ Quien entra por primera vez ve la presentación y puede empezar sin registrarse,
 ## Configurar Firebase
 En la consola del proyecto:
 1. **Authentication → Sign-in method**: activa «Correo electrónico/contraseña».
-2. **Firestore Database → Rules**: pega el contenido de `firestore.rules`. Cada persona solo puede leer y escribir su documento.
+2. **Firestore Database → Rules**: pega el contenido de `firestore.rules`, todo, sustituyendo lo que haya. Cada persona solo puede leer y escribir su documento; en las competiciones, cada jugador solo puede cambiar su parte. Sin estas reglas la sección Competir no funciona.
 3. **Authentication → Settings → Authorized domains**: añade tu dominio, por ejemplo `tu-usuario.github.io`.
 
 La `apiKey` de `src/firebase-config.js` es pública por diseño. Lo que protege los datos son las reglas.
