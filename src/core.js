@@ -606,6 +606,32 @@
     return { kind, start, end, length, elapsed, days: current.days, done: current.done, due: current.due, full: current.full, pct: current.pct, mood: current.mood, change: previous.due && current.due ? current.pct - previous.pct : null, habits };
   }
 
+  // ---------- Tu año ----------
+  function yearSummary(state, year, now = today()) {
+    const end = now.y === year ? now : { y: year, m: 11, d: 31 }, checks = {}, names = new Map(state.habits.map(h => [h.id, h]));
+    const months = Array(12).fill(0), days = new Set(), perHabit = new Map(), perWeekday = Array.from({ length: 7 }, () => ({ done: 0, due: 0 }));
+    for (const key of Object.keys(state.checks)) {
+      const date = parseCheckKey(key);
+      if (!date || date.y !== year || !names.has(date.id) || ordinal(date) > ordinal(end)) continue;
+      checks[key] = true; months[date.m]++; days.add(ordinal(date)); perHabit.set(date.id, (perHabit.get(date.id) || 0) + 1);
+    }
+    let perfect = 0;
+    const first = Math.min(...days); // se cuenta desde la primera marca del año
+    for (let date = { y: year, m: 0, d: 1 }; days.size && ordinal(date) <= ordinal(end); date = addDays(date, 1)) {
+      if (ordinal(date) < first) continue;
+      const stats = dayStats(state, date), slot = perWeekday[weekdayOf(date.y, date.m, date.d)];
+      if (ordinal(date) !== ordinal(now)) { slot.done += stats.done; slot.due += stats.due; }
+      if (stats.due && stats.pct === 100) perfect++;
+    }
+    const top = [...perHabit].sort((a, b) => b[1] - a[1])[0], rates = perWeekday.map(w => percent(w.done, w.due)), best = Math.max(...rates);
+    const duels = listPlans(state, "duel").filter(d => d.result && fromISO(d.start).y === year), count = list => duels.filter(d => list.includes(d.result.outcome)).length;
+    return {
+      year, total: months.reduce((a, b) => a + b, 0), days: days.size, perfect, months, bestMonth: months.indexOf(Math.max(...months)),
+      habit: top ? { name: names.get(top[0]).name, count: top[1] } : null, streak: streaks({ ...state, checks }, end).best,
+      weekday: best > 0 ? { index: rates.indexOf(best), pct: best } : null, duels: duels.length, wins: count(["win"]), podiums: count(["win", "draw", "second", "third"])
+    };
+  }
+
   // ---------- Competiciones ----------
   const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin I, O, 0 ni 1, que se confunden
   function newDuelCode() {
@@ -682,6 +708,28 @@
     const pct = percent(done, due);
     return { done, due, full, run, pct, bonus, points: pct + bonus, days };
   }
+  // Para la carrera: cuánto lleva hecho del total de la competición.
+  //   path: por dónde iba al acabar cada día; pace: por dónde iría sin haber fallado nada
+  function duelProgress(player, duel, now = today()) {
+    const todayIndex = dayGap(fromISO(duel.start), now), made = [], asked = [];
+    for (let i = 0; i < duel.length; i++) {
+      made.push(i > todayIndex ? 0 : clamp(player.done[i], 0, 100, 0));
+      asked.push(Math.max(made[i], clamp(i < player.need.length ? player.need[i] : player.base[i], 0, 100, 0)));
+    }
+    const sum = (list, to) => list.slice(0, Math.max(0, to)).reduce((a, b) => a + b, 0), total = sum(asked, duel.length), done = sum(made, duel.length);
+    return { done, total, pct: percent(done, total), pace: percent(sum(asked, todayIndex + 1), total), path: made.slice(0, Math.max(0, todayIndex + 1)).map((_, i) => percent(sum(made, i + 1), total)) };
+  }
+  // Cuántos hábitos más hacen falta hoy para adelantar a quien va justo delante.
+  //   gain: puntos con el día entero hecho; k: hábitos que bastan, o 0 si hoy no se llega
+  function duelNeed(view) {
+    const { me, players, duel, now } = view, i = dayGap(fromISO(duel.start), now);
+    const left = Math.max(0, clamp(me.need[i], 0, 100, 0) - clamp(me.done[i], 0, 100, 0));
+    const ahead = players.filter(p => p.place < me.place).pop() || null;
+    const after = k => duelScore({ ...me, done: me.done.map((n, d) => (d === i ? n + k : n)) }, duel, now);
+    let k = 0;
+    for (let n = 1; ahead && n <= left && !k; n++) if (compareScores(after(n), ahead.score) < 0) k = n;
+    return { left, ahead, k, points: after(left).points };
+  }
   // Más puntos; si empatan, más días perfectos.
   const compareScores = (a, b) => b.points - a.points || b.full - a.full;
   function duelView(duel, uid, now = today(), clock = Date.now()) {
@@ -690,7 +738,7 @@
     const me = players.find(p => p.me), group = players.length >= DUEL.minPlayers;
     const toStart = dayGap(now, fromISO(duel.start)), toEnd = dayGap(now, fromISO(duel.end)), canJoin = clock < duel.joinUntil;
     const status = !group ? (canJoin ? "waiting" : "expired") : clock >= duel.closeAt ? "final" : toStart > 0 ? "soon" : toEnd >= 0 ? "live" : "closing";
-    return { duel, players, me, status, toStart, toEnd, canJoin: canJoin && players.length < duel.max };
+    return { duel, now, players, me, status, toStart, toEnd, canJoin: canJoin && players.length < duel.max };
   }
   function duelResult(view) {
     const { me, players } = view, last = me.place === players[players.length - 1].place;
@@ -743,7 +791,7 @@
   }
 
   const api = {
-    DUEL, newDuelCode, cleanCode, duelDates, duelHabits, duelTally, duelScore, duelView, validDuel, duelResult, duelXp, tierOf, TIERS, METAL_NAMES: TIERS.map(t => t[1]), duelRecord, trophies,
+    yearSummary, DUEL, newDuelCode, cleanCode, duelDates, duelHabits, duelTally, duelScore, duelView, duelProgress, duelNeed, validDuel, duelResult, duelXp, tierOf, TIERS, METAL_NAMES: TIERS.map(t => t[1]), duelRecord, trophies,
     dayGap, normalizePlan, listPlans, challengeStatus, report,
     MONTHS, WEEKDAYS, WEEKDAYS_SHORT, CATEGORIES, FREQUENCIES, MOMENTS, COLORS, MAX_NOTE, XP_PER_CHECK,
     daysInMonth, weekdayOf, today, addDays, addMonths, toISO, fromISO, ordinal, monthKey, checkKey, dayKey, parseCheckKey, parseDayKey,

@@ -15,7 +15,6 @@
   const GUEST_KEY = "habitflow_guest_v1";      // está probando la app sin cuenta
   const SEEN_KEY = "habitflow_seen_v1";        // ya ha entrado alguna vez: se salta la presentación
   const GUEST_ID = "invitado";
-  const LEGACY_KEY = "atelier_habitflow_2027_v1";
   const stateKey = uid => `habitflow_state_v5:${uid}`;
   const oldStateKeys = uid => [`habitflow_2027_state_v4:${uid}`, `habitflow_2027_cloud_${uid}`];
   // Las versiones anteriores dejaban aquí el nombre y el correo del último usuario.
@@ -96,9 +95,9 @@
     const saved = readJson(stateKey(user.uid)) || oldStateKeys(user.uid).map(readJson).find(Boolean);
     state = Core.normalizeState(saved);
     if (user.guest) { persist(); return; }
-    // Lo apuntado antes de tener cuenta (modo de prueba) o con la primera versión se suma a la cuenta.
-    const extras = [LEGACY_KEY, stateKey(GUEST_ID)].map(readJson).filter(Boolean).map(Core.normalizeState);
-    const extra = extras.length ? extras.reduce((a, b) => Core.fromMaps(Core.applyPatch(Core.toMaps(a), Core.additivePatch(Core.toMaps(a), b)))) : null;
+    // Una cuenta empieza vacía. Solo se le suma lo que esa misma persona creó mientras probaba sin cuenta.
+    // Los hábitos que dejó en este navegador la primera versión no son de nadie en concreto: ni se suman ni se borran.
+    const guest = readJson(stateKey(GUEST_ID)), extra = guest && Core.normalizeState(guest);
     if (extra && !cloudOn) state = Core.fromMaps(Core.applyPatch(Core.toMaps(state), Core.additivePatch(Core.toMaps(state), extra)));
     if (cloudOn) state = Sync.attach(state, extra);
     [GUEST_KEY, stateKey(GUEST_ID)].forEach(key => store.removeItem(key));

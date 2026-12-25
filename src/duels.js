@@ -12,7 +12,7 @@
     // «live» indica si los datos vienen del servidor: los resultados solo se cierran con datos frescos.
     watch(uid, onChange, onError) {
       return mine(uid).onSnapshot({ includeMetadataChanges: true }, snapshot => {
-        onChange(snapshot.docs.map(doc => ({ ...doc.data(), code: doc.id })), !snapshot.metadata.fromCache);
+        onChange(snapshot.docs.map(doc => ({ ...doc.data(), code: doc.id })), !snapshot.metadata.fromCache, !snapshot.metadata.hasPendingWrites);
       }, onError);
     },
     async peek(code) {

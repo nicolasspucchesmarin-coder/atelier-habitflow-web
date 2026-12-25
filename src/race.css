@@ -1,0 +1,78 @@
+/* La carrera de la sección Competir. */
+.kit-0 { --kit: #D3123F; } .kit-1 { --kit: #1D5BF0; } .kit-2 { --kit: #F0641E; } .kit-3 { --kit: #0B9A5B; } .kit-4 { --kit: #7A2FE0; } .kit-5 { --kit: #0092A8; } .kit-6 { --kit: #E5237F; } .kit-7 { --kit: #B87800; }
+:is(html.dark, .night) .kit-0 { --kit: #FF5C7F; } :is(html.dark, .night) .kit-1 { --kit: #6C9BFF; } :is(html.dark, .night) .kit-2 { --kit: #FF9150; } :is(html.dark, .night) .kit-3 { --kit: #35D48B; } :is(html.dark, .night) .kit-4 { --kit: #B58CFF; } :is(html.dark, .night) .kit-5 { --kit: #2FD0E3; } :is(html.dark, .night) .kit-6 { --kit: #FF6FB5; } :is(html.dark, .night) .kit-7 { --kit: #FFC93C; }
+
+.arena-status { display: flex; align-items: center; gap: 14px; padding: 13px 18px; margin-bottom: 34px; background: var(--surface-alt); font-size: 17px; } .arena-status p { margin: 0; } .arena-status strong { font-weight: 500; }
+.arena-status i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--border-strong); flex: none; } .arena-status.on { background: var(--accent); color: var(--on-accent); } .arena-status.on i { background: currentColor; border-color: currentColor; animation: beat 1.6s ease-out infinite; } .arena-status.soon i { background: var(--accent); border-color: var(--accent); }
+@keyframes beat { from { box-shadow: 0 0 0 0 currentColor; } 70%, to { box-shadow: 0 0 0 9px transparent; } }
+
+/* Paisaje */
+.race { --sky-a: #35B4F5; --sky-b: #C8EEFF; --sun: #FFCB2E; --h1: #8BDCC0; --h2: #3FBF8A; --h3: #12875C; --ground: #FFF3DC; --road: #FFFFFF; --road-line: #E3CDA4; --hud: #1B1A20; --pearl: #FFFFFF; --scene: 230px;
+  position: relative; overflow: hidden; margin: 26px 0 20px; background: var(--ground); color: var(--hud); }
+.race.dawn { --sky-a: #FF9E7A; --sky-b: #FFE7B0; --sun: #FFD23F; --h1: #FFB59E; --h2: #F2718B; --h3: #B8336A; } .race.dusk { --sky-a: #7B2FD0; --sky-b: #FF8A4C; --sun: #FFD84D; --h1: #F0568A; --h2: #B52A86; --h3: #6A1670; }
+.race.night, html.dark .race { --sky-a: #150B4A; --sky-b: #5A2BB0; --sun: #FFE9A6; --h1: #6B35C4; --h2: #44209A; --h3: #250F63; --ground: #170D33; --road: #33235E; --road-line: #5B459A; --hud: #F6F2FF; --pearl: #170D33; }
+.scenery { position: absolute; inset: 0 0 auto; height: var(--scene); background: linear-gradient(var(--sky-a), var(--sky-b)); overflow: hidden; }
+.scenery .sun { position: absolute; width: 74px; height: 74px; border-radius: 50%; background: var(--sun); right: 19%; top: 34px; } .birds { position: absolute; width: 104px; left: 16%; top: 16px; fill: none; stroke: #1B1A20; stroke-width: 1.6; stroke-linecap: round; opacity: 0.7; animation: glide 26s ease-in-out infinite alternate; } .night .birds { display: none; }
+.layer { position: absolute; left: 0; bottom: -1px; height: 100%; width: 200%; animation: drift 90s linear infinite; } .layer.far { fill: var(--h1); } .layer.mid { fill: var(--h2); animation-duration: 55s; } .layer.near { fill: var(--h3); animation-duration: 32s; }
+@keyframes drift { to { transform: translateX(-50%); } } @keyframes glide { to { transform: translate(220px, -10px); } }
+.race-day { position: absolute; top: 18px; left: 22px; font: 400 26px/1.1 var(--font-serif); z-index: 3; }
+
+/* Calles */
+.lanes { list-style: none; margin: 0; position: relative; padding: calc(var(--scene) + 26px) 0 20px; } .lane { padding: 0 64px 0 58px; } .lane + .lane { margin-top: var(--size); }
+.n-two { --size: 142px; --scene: 260px; } .n-some { --size: 104px; } .n-many { --size: 74px; --scene: 200px; }
+.track { position: relative; height: 16px; background: var(--road); box-shadow: 0 0 0 1px var(--road-line); border-radius: 8px; } .n-many .track { height: 9px; }
+.fill { position: absolute; inset: 0 auto 0 0; width: calc(var(--x) * 1%); min-width: 12px; background: var(--kit); border-radius: 6px; transition: width var(--step, 350ms) cubic-bezier(0.2, 0.7, 0.3, 1); }
+.ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--n) - 1px), color-mix(in srgb, var(--hud) 16%, transparent) calc(100% / var(--n) - 1px) calc(100% / var(--n))); }
+.pace { position: absolute; top: -7px; bottom: -7px; width: 2px; background: var(--hud); opacity: 0.6; }
+.who { position: absolute; bottom: 13px; left: calc(var(--x) * 1%); width: var(--size); margin-left: calc(var(--size) * -0.52); transition: left var(--step, 350ms) cubic-bezier(0.2, 0.7, 0.3, 1); z-index: 2; } .n-many .who { bottom: 6px; }
+.replay :is(.who, .fill) { transition-timing-function: linear; }
+.lane-text { display: flex; justify-content: space-between; gap: 18px; margin: 9px 0 0; align-items: baseline; font-size: 16px; } .lane-text strong { font: 400 21px/1.2 var(--font-serif); } .lane-text small { font-size: 14.5px; opacity: 0.8; margin-left: 12px; } .lane-text em { font-style: normal; font-size: 14px; margin-left: 6px; opacity: 0.8; color: inherit; } .lane-num { text-align: right; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; } .lane-num b { font-weight: 500; }
+.place-mark { display: inline-grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; border: 1px solid currentColor; font: 400 15px/1 var(--font-serif); margin-right: 10px; font-variant-numeric: lining-nums; vertical-align: 2px; } .p1 { background: #FFCB2E; color: #3A2A05; border-color: #B98F2B; } .p2 { background: #D4D9E1; color: #2B303A; border-color: #9AA3B2; } .p3 { background: #DDA57F; color: #3E1D08; border-color: #B0714A; }
+/* El último día aparece la meta */
+.arch { position: absolute; right: 40px; top: calc(var(--scene) - 116px); bottom: 0; width: 24px; z-index: 1; background: repeating-conic-gradient(var(--hud) 0 25%, var(--road) 0 50%) 0 0 / 12px 12px; opacity: 0.9; animation: rise 0.8s ease-out; } .arch b { position: absolute; top: 0; right: -14px; background: var(--accent); color: var(--on-accent); font: 400 24px/1 var(--font-serif); letter-spacing: 0.12em; padding: 9px 14px 8px 18px; } @keyframes rise { from { transform: translateY(60px); opacity: 0; } }
+.last .lane { padding-right: 76px; }
+.passing { background: var(--accent-soft); color: var(--accent); font: 400 25px/1.2 var(--font-serif); padding: 13px 18px; margin: 22px 0 -10px; animation: pop 0.4s ease-out; } @keyframes pop { from { opacity: 0; transform: translateY(10px); } }
+.passed .who { animation: surge 0.7s ease-in-out 0.25s 2; } @keyframes surge { 50% { transform: translateY(-16px) scale(1.12); } }
+.need { font: 400 27px/1.25 var(--font-serif); letter-spacing: -0.01em; margin: 26px 0 20px; text-wrap: balance; } .race-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 8px; }
+
+/* En «Hoy» */
+.today-race { margin-bottom: 44px; } .today-race .race { margin: 12px 0 0; } .small .lanes { padding: 84px 0 16px; } .small .lane + .lane { margin-top: 70px; }
+.today-race-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 24px; flex-wrap: wrap; } .today-race-head p { font: 400 24px/1.25 var(--font-serif); margin: 0; }
+
+/* Personaje: una silueta fina del color de cada persona, con detalles en perla */
+.athlete { display: block; width: 100%; overflow: visible; --cycle: 0.74s; } .athlete path { stroke-linecap: round; stroke-linejoin: round; }
+.limb { fill: none; stroke: var(--kit); stroke-width: 5.5; } .limb.wide { stroke-width: 8; } .limb.thin { stroke-width: 4.4; } .shoe { fill: none; stroke: var(--kit); stroke-width: 5; } .trunk, .skull, .hair { fill: var(--kit); }
+.pearl { fill: var(--pearl, #fff); stroke: var(--kit); stroke-width: 1.4; } .pearl-line { fill: none; stroke: var(--pearl, #fff); stroke-width: 2.4; } .laurel path, .crown { fill: #E3BE62; stroke: #8A6717; stroke-width: 0.8; }
+.athlete .shade { fill: #1B0A12; opacity: 0.18; } .athlete .far :is(.limb, .shoe), .athlete .far.upper .limb { stroke: color-mix(in srgb, var(--kit) 62%, var(--ground, var(--bg))); }
+.thigh { transform-origin: 56px 70px; } .shin { transform-origin: 56px 93px; } .upper { transform-origin: 67px 41px; } .fore { transform-origin: 67px 57px; } .flow { transform-origin: 71px 20px; animation: wave 0.5s ease-in-out infinite alternate; } .cape { transform-origin: 68px 38px; animation: wave 0.6s ease-in-out infinite alternate; }
+.run .thigh { animation: thigh var(--cycle) linear infinite; } .run .shin { animation: shin var(--cycle) linear infinite; } .run .upper { animation: upper var(--cycle) ease-in-out infinite; } .run .fore { transform: rotate(-88deg); } .run .body { animation: bob calc(var(--cycle) / 2) ease-in-out infinite; }
+.run :is(.thigh.far, .thigh.far .shin, .upper.near) { animation-delay: calc(var(--cycle) / -2); } .run.fire { --cycle: 0.54s; }
+@keyframes thigh { 0% { transform: rotate(-62deg); } 25% { transform: rotate(-24deg); } 50% { transform: rotate(34deg); } 75% { transform: rotate(-16deg); } to { transform: rotate(-62deg); } }
+@keyframes shin { 0% { transform: rotate(60deg); } 20% { transform: rotate(12deg); } 50% { transform: rotate(26deg); } 75% { transform: rotate(102deg); } to { transform: rotate(60deg); } }
+@keyframes upper { 0%, to { transform: rotate(54deg); } 50% { transform: rotate(-36deg); } }
+@keyframes bob { 50% { transform: translateY(-5px); } } @keyframes wave { from { transform: rotate(-7deg) scaleX(0.94); } to { transform: rotate(8deg) scaleX(1.06); } }
+.tilt { transform-origin: 57px 72px; } :is(.stand, .win) .tilt { transform: rotate(-17deg); }
+.stand .thigh.far { transform: rotate(9deg); } .stand .thigh.near { transform: rotate(-5deg); } .stand .upper.near { transform: rotate(26deg); } .stand .upper.far { transform: rotate(8deg); } .stand .fore { transform: rotate(-16deg); } .stand .body { animation: breathe 2.8s ease-in-out infinite; } .stand :is(.cape, .flow) { animation-duration: 2.4s; } @keyframes breathe { 50% { transform: translateY(1.6px); } }
+.win .body { animation: jump 0.8s ease-in-out infinite; } .win .upper.near { transform: rotate(-116deg); } .win .upper.far { transform: rotate(-228deg); } .win .thigh.far { transform: rotate(14deg); } .win .thigh.near { transform: rotate(-14deg); } @keyframes jump { 50% { transform: translateY(-13px); } }
+/* Fuego en los pies de quien encadena días perfectos */
+.flames { display: none; } .fire .flames { display: block; transform-origin: 50px 118px; animation: flame 0.24s ease-in-out infinite alternate; } .flames path { fill: #E8743B; } .flames .core { fill: #F8CF6A; } @keyframes flame { from { transform: scale(0.85, 0.9) rotate(-5deg); } to { transform: scale(1.18, 1.08) rotate(6deg); } }
+
+/* Podio y confeti */
+.podium.cast { position: relative; margin-top: 30px; overflow: hidden; } .podium.cast li { background: none; padding: 0; min-height: 0 !important; justify-items: stretch; } .podium.cast .athlete { width: 118px; margin: 0 auto -4px; --ground: var(--bg); }
+.podium.cast li > div { padding: 14px 10px 18px; background: var(--surface-alt); transform-origin: bottom; } .podium.cast li { animation: climb 0.8s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; } .podium.cast .step-1 { animation-delay: 0.7s; } .podium.cast .step-2 { animation-delay: 0.35s; }
+.podium.cast .step-1 > div { min-height: 168px; background: var(--accent-soft); } .podium.cast .step-2 > div { min-height: 128px; } .podium.cast .step-3 > div { min-height: 104px; } .podium.cast li b { display: block; font: 400 38px/1 var(--font-serif); color: var(--accent); font-variant-numeric: lining-nums; } .podium.cast span { display: block; } .podium.cast strong { margin-top: 6px; display: inline-block; } @keyframes climb { from { transform: translateY(100%); opacity: 0; } }
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .confetti i { position: absolute; top: -14px; width: 7px; height: 12px; opacity: 0; animation: fall 3s cubic-bezier(0.3, 0.2, 0.6, 1) forwards; } @keyframes fall { 5% { opacity: 1; } 85% { opacity: 1; } to { opacity: 0; transform: translate(var(--s), 460px) rotate(var(--r)); } }
+
+/* Sin competición */
+.idle { --size: 170px; --scene: 330px; height: 410px; margin-top: 0; } .idle .layer.near { animation-duration: 18s; } .idle-track { position: absolute; inset: auto 0 24px; display: flex; justify-content: center; gap: clamp(24px, 12vw, 170px); } .idle-track > div { width: var(--size); text-align: center; } .idle-track b { display: block; font: 400 21px/1.2 var(--font-serif); margin-top: 8px; }
+.idle-ghost:not(.known) .athlete { opacity: 0.32; } .idle-ghost b { white-space: nowrap; margin-inline: -40px; }
+.how { list-style: none; counter-reset: how; padding: 0; margin: 30px 0 26px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; } .how li { counter-increment: how; display: grid; grid-template-columns: auto 1fr; column-gap: 18px; } .how li::before { content: counter(how); font: 400 46px/0.9 var(--font-serif); color: var(--accent); grid-row: 1 / 3; font-variant-numeric: lining-nums; } .how strong { font-weight: 500; } .how p { margin: 2px 0 0; color: var(--text-muted); }
+.look-view { width: 140px; margin: 0 auto; --ground: var(--bg); } .look-options { --ground: var(--bg); } .look-options fieldset { border: 0; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; } .look-options legend { font-size: 15px; margin-bottom: 6px; } .look-options button { border: 1px solid var(--border); background: none; padding: 0; width: 56px; height: 56px; overflow: hidden; } .look-options button[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; } .look-options button:disabled { opacity: 0.35; }
+.look-options .swatch { background: var(--kit); border-radius: 50%; width: 34px; height: 34px; border: 0; } .face-btn .athlete { width: 100px; transform: translate(-30px, 4px); } .extras > div { width: 82px; text-align: center; } .extras span { display: block; font-size: 13.5px; line-height: 1.25; margin-top: 4px; color: var(--text-muted); }
+
+@media (max-width: 720px) {
+  .lane { padding: 0 38px 0 32px; } .n-two { --size: 112px; } .n-some { --size: 86px; } .n-many { --size: 62px; } .race { margin-inline: -16px; } .lane-text { font-size: 15px; } .lane-text > span:first-child small { display: none; } .lane-num small { margin-left: 8px; } .scenery .sun { width: 54px; height: 54px; } .arch { right: 14px; width: 18px; } .last .lane { padding-right: 46px; }
+  .today-race-head p { font-size: 21px; }
+  .idle { --size: 124px; height: 340px; --scene: 270px; } .how { grid-template-columns: 1fr; gap: 20px; } .arena-status { align-items: flex-start; font-size: 16px; } .arena-status i { margin-top: 6px; } .birds { display: none; } .need, .passing { font-size: 22px; } .podium.cast .athlete { width: 88px; }
+}
+@media (prefers-reduced-motion: reduce) { .race *, .podium *, .podium li, .look-view *, .look-options *, .arena-status i, .passing { animation: none !important; transition: none !important; } .run .thigh.near { transform: rotate(-54deg); } .run .thigh.near .shin { transform: rotate(48deg); } .run .thigh.far { transform: rotate(32deg); } .run .thigh.far .shin { transform: rotate(38deg); } .run .upper.near { transform: rotate(46deg); } .run .upper.far { transform: rotate(-34deg); } }

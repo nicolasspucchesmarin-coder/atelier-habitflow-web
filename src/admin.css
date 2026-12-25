@@ -1,0 +1,14 @@
+/* Página del creador. */
+.admin { max-width: 1180px; margin: auto; padding: 48px 24px 80px; } .admin [hidden] { display: none !important; }
+.admin .page-header { margin-bottom: 20px; } .admin .record { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.admin-bar { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: end; margin: 20px 0 8px; } .admin-bar label { color: var(--text-muted); font-size: 15px; display: grid; gap: 4px; }
+.admin-bar :is(input, select) { background: none; border: 0; border-bottom: 1px solid var(--border-strong); padding: 8px 2px; min-width: 190px; color: var(--text); border-radius: 0; }
+.admin-empty { color: var(--text-muted); padding: 22px 0; } .admin .switch span { margin-left: 6px; }
+.admin-duel { border-bottom: 1px solid var(--border); } .admin-duel summary { cursor: pointer; display: grid; grid-template-columns: minmax(0, 2fr) 1fr minmax(0, 1.4fr) 16px; gap: 6px 20px; padding: 17px 0; align-items: baseline; list-style: none; } .admin-duel summary::-webkit-details-marker { display: none; }
+.admin-duel summary::after { content: "+"; font-size: 20px; line-height: 1; color: var(--accent); text-align: right; } .admin-duel[open] summary::after { content: "−"; } .admin-duel summary strong { font-weight: 400; font-size: 19px; } .admin-duel summary span { color: var(--text-muted); } .admin-duel table { margin: 0 0 24px; }
+.people td { font-size: 16px; } .rank.people td.num { font-size: 16px; }
+.admin-box { max-width: 560px; } .admin-box p { margin: 12px 0; } .admin-box label { display: grid; gap: 6px; margin: 16px 0; } .admin-box input { padding: 11px 12px; border: 1px solid var(--border-strong); background: none; color: var(--text); border-radius: 0; }
+@media (max-width: 720px) {
+  .admin { padding: 28px 16px 60px; } .admin .record { grid-template-columns: 1fr 1fr; } .admin-duel summary { grid-template-columns: 1fr 16px; } .admin-duel summary span { grid-column: 1; font-size: 15px; } .admin-duel summary::after { grid-area: 1 / 2; }
+  .people thead { display: none; } .rank.people tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; padding: 16px 0; border-bottom: 1px solid var(--border); } .rank.people :is(th, td, td.num) { border: 0; padding: 0; text-align: left; } .rank.people th { grid-column: 1 / -1; } .rank.people td::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: 13.5px; } .admin-bar label, .admin-bar :is(input, select) { width: 100%; }
+}

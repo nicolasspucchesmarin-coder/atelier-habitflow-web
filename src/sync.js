@@ -285,6 +285,7 @@
     const owner = uid, doc = userDoc;
     const backup = await network(doc.get({ source: "server" }));
     if (window.HabitFlowDuels) await network(window.HabitFlowDuels.forget(owner));
+    if (window.HabitFlowDirectory) await network(window.HabitFlowDirectory.forget(owner));
     leaving = true;
     if (unsubscribe) { unsubscribe(); unsubscribe = null; }
     try {
