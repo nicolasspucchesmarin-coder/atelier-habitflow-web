@@ -1,9 +1,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Cuenta que puede usar admin.html. El identificador se ve en Firebase, en Authentication, columna «UID».
+    function isCreator() { return request.auth != null && request.auth.uid == 'b6E6uwkiArXO43PkzBUECs13Dgf1'; }
+
     // Datos de cada persona: solo los lee y los escribe su dueño.
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Ficha mínima para la página del creador: cada persona escribe la suya y solo el creador las lee.
+    match /directory/{uid} {
+      allow read: if isCreator();
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'level', 'habits', 'createdAt', 'seenAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.level is int && request.resource.data.level > 0
+        && request.resource.data.habits is int && request.resource.data.habits >= 0
+        && request.resource.data.createdAt is int && request.resource.data.seenAt == request.time;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
     // Competiciones. El identificador es el código que se comparte.
@@ -13,7 +28,8 @@ service cloud.firestore {
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function playersChanged() { return request.resource.data.players.diff(resource.data.players).affectedKeys(); }
       function validPlayer(p) {
-        return p.keys().hasOnly(['name', 'level', 'habits', 'base', 'need', 'done'])
+        return p.keys().hasOnly(['name', 'level', 'habits', 'base', 'need', 'done', 'look'])
+          && (!('look' in p) || (p.look is string && p.look.matches('^[0-5][0-7][0-4]$')))
           && p.name is string && p.name.size() > 0 && p.name.size() <= 40
           && p.level is int && p.level > 0 && p.level < 10000
           && p.habits is int && p.habits >= 3 && p.habits <= 100
@@ -47,7 +63,7 @@ service cloud.firestore {
       }
 
       allow get: if request.auth != null;
-      allow list: if request.auth != null && me() in resource.data.members;
+      allow list: if isCreator() || (request.auth != null && me() in resource.data.members);
       allow create: if request.auth != null && code.matches('^[A-HJ-NP-Z2-9]{6}$')
         && request.resource.data.keys().hasOnly(['kind', 'start', 'end', 'length', 'joinUntil', 'closeAt', 'owner', 'max', 'members', 'players'])
         && request.resource.data.owner == me() && request.resource.data.members == [me()] && request.resource.data.max == 10

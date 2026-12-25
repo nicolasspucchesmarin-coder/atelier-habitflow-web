@@ -17,6 +17,8 @@ Si ya tenías publicada la versión anterior, la primera visita de cada disposit
 - `sw.js`, `manifest.json`, `icons/`: instalación como aplicación y uso sin conexión.
 - `vendor/`: Chart.js, Firebase y las tipografías, incluidos para no depender de otras webs.
 - `src/duels.js` y `src/arena.js`: competiciones por código, perfil, niveles y trofeos. Los puntos y los límites se cambian en `DUEL` y `TIERS`, al principio de `src/core.js`.
+- `admin.html`: página del creador, solo para consultar. `src/directory.js` guarda la ficha mínima que se ve en ella. Solo la puede usar la cuenta cuyo identificador está en `isCreator()`, en `firestore.rules`.
+- `src/race.js` y `src/year.js`: la carrera animada y «Tu año en HabitFlow».
 - `firestore.rules`: las reglas de seguridad, para copiarlas en Firebase.
 
 - `privacidad.html`: borrador de la política de privacidad. **Antes de publicar, rellena quién es el responsable y su correo**, y que lo revise alguien que sepa de protección de datos si vas a tener usuarios.

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>HabitFlow, página del creador</title>
+  <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+  <script>
+    // Se aplica antes de pintar para que no haya un destello blanco en modo oscuro.
+    (function () {
+      var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+      try { var saved = JSON.parse(localStorage.getItem("habitflow_local_prefs_v1")); if (saved && typeof saved.dark === "boolean") dark = saved.dark; } catch (e) {}
+      if (dark) document.documentElement.classList.add("dark");
+    })();
+  </script>
+  <link rel="stylesheet" href="./src/styles.css" />
+  <link rel="stylesheet" href="./src/variant.css" />
+  <link rel="stylesheet" href="./src/arena.css" />
+  <link rel="stylesheet" href="./src/admin.css" />
+</head>
+<body>
+<main class="admin">
+  <p id="adminLoading" role="status">Cargando…</p>
+
+  <form class="admin-box" id="adminLogin" hidden>
+    <h1 class="page-title">Página del creador</h1>
+    <p>Entra con tu cuenta de HabitFlow.</p>
+    <label>Correo<input type="email" id="adminEmail" autocomplete="username" required /></label>
+    <label>Contraseña<input type="password" id="adminPassword" autocomplete="current-password" required /></label>
+    <p class="account-message" id="adminLoginMessage" role="alert" data-error></p>
+    <button class="btn-primary" type="submit">Entrar</button>
+  </form>
+
+  <section class="admin-box" id="adminDenied" hidden>
+    <h1 class="page-title">Esta página es solo para el creador</h1>
+    <p>Has entrado como <span id="adminWho"></span>, y esa cuenta no tiene acceso.</p>
+    <p><button class="btn-secondary" type="button" data-leave>Entrar con otra cuenta</button></p>
+    <p>Si eres el creador, comprueba que has publicado en Firebase las reglas nuevas y recarga la página al cabo de un minuto.</p>
+  </section>
+
+  <div id="adminPanel" hidden>
+    <div class="page-header"><div><h1 class="page-title">Página del creador</h1><p class="page-desc" id="adminTime"></p></div>
+      <div class="controls"><button class="btn-secondary" type="button" id="adminRefresh">Actualizar</button><button class="btn-link" type="button" data-leave>Cerrar sesión</button></div></div>
+    <p class="account-message" id="adminError" role="alert" data-error></p>
+    <dl class="record" id="adminFacts"></dl>
+    <section class="duel">
+      <h2>Competiciones</h2>
+      <div class="admin-bar"><div class="switch" role="group" aria-label="Estado"><button type="button" data-phase="live">En curso<span></span></button><button type="button" data-phase="soon">Por empezar<span></span></button><button type="button" data-phase="over">Terminadas<span></span></button></div></div>
+      <div id="adminDuels"></div>
+    </section>
+    <section class="duel">
+      <h2>Personas</h2>
+      <div class="admin-bar"><label>Buscar por nombre<input type="search" id="adminSearch" autocomplete="off" /></label><label>Ordenar por<select id="adminOrder"><option value="seenAt">Última visita</option><option value="createdAt">Alta más reciente</option><option value="level">Nivel</option><option value="name">Nombre</option></select></label></div>
+      <div id="adminPeople"></div>
+    </section>
+    <p class="rule" id="adminNote"></p>
+    <p class="rule">Aquí no aparecen los correos, los hábitos, las notas ni el ánimo de nadie.</p>
+  </div>
+</main>
+<script src="./vendor/firebase-app-compat.js"></script>
+<script src="./vendor/firebase-auth-compat.js"></script>
+<script src="./vendor/firebase-firestore-compat.js"></script>
+<script src="./src/firebase-config.js"></script>
+<script src="./src/core.js"></script>
+<script src="./src/admin.js"></script>
+</body>
+</html>

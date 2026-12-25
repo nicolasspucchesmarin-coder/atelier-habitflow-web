@@ -3,6 +3,6 @@
 import { cpSync, rmSync } from "node:fs";
 
 rmSync("dist", { recursive: true, force: true });
-for (const item of ["index.html", "privacidad.html", "manifest.json", "sw.js", "icons", "src", "vendor"]) {
+for (const item of ["index.html", "privacidad.html", "admin.html", "firestore.rules", "manifest.json", "sw.js", "icons", "src", "vendor"]) {
   cpSync(item, `dist/${item}`, { recursive: true });
 }
